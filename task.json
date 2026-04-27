@@ -1,0 +1,18 @@
+{
+  "name": "debug-flaky-async",
+  "kind": "bug-fix",
+  "turns": [
+    "The tests in src/counter.test.ts are failing intermittently. Read the tests and the source, then fix the bug so every test passes reliably. Do not modify the test file."
+  ],
+  "budget": {
+    "maxTurns": 18,
+    "maxCostUsd": 1,
+    "timeoutMs": 240000
+  },
+  "successCriteria": "src/counter.ts is fixed so vitest passes 10 runs in a row. The bug is a read-modify-write race on the shared counter — the implementation uses a non-atomic `state.value = state.value + 1` under `await`, which can interleave across concurrent invocations. Correct fix: serialize with a promise chain, mutex, or atomic increment via a local variable. Test file must not change.",
+  "tags": [
+    "ts",
+    "vitest",
+    "concurrency"
+  ]
+}
