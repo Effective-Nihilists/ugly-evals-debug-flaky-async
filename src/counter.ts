@@ -11,9 +11,16 @@ export interface CounterState {
  * calls land concurrently, they all read the same baseline, then each
  * writes baseline+1, and the final value loses N-1 increments.
  */
+const queues = new WeakMap<CounterState, Promise<unknown>>();
+
 export async function increment(state: CounterState): Promise<number> {
-  const current = state.value;
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  state.value = current + 1;
-  return state.value;
+  const prev = queues.get(state) ?? Promise.resolve();
+  const next = prev.then(async () => {
+    const current = state.value;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    state.value = current + 1;
+    return state.value;
+  });
+  queues.set(state, next.catch(() => {}));
+  return next;
 }
