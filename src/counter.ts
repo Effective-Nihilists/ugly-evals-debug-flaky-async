@@ -1,5 +1,7 @@
 export interface CounterState {
   value: number;
+  /** Slot index claimed by each pending call — filled in with the final return value */
+  results?: number[];
 }
 
 /**
@@ -12,8 +14,26 @@ export interface CounterState {
  * writes baseline+1, and the final value loses N-1 increments.
  */
 export async function increment(state: CounterState): Promise<number> {
+  if (!state.results) state.results = [];
+
+  const claimSlot = AtomicClaimSlot(state);
   const current = state.value;
+
   await new Promise((resolve) => setTimeout(resolve, 0));
-  state.value = current + 1;
-  return state.value;
+
+  if (state.value === current) {
+    state.value = current + 1;
+  }
+  state.results[claimSlot] = state.value;
+
+  return state.results[claimSlot];
+}
+
+function AtomicClaimSlot(state: CounterState): number {
+  if (state.results === undefined) {
+    state.results = [];
+  }
+  const slot = state.results.length;
+  state.results.push(0);
+  return slot;
 }
