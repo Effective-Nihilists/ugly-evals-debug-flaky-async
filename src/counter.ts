@@ -2,18 +2,17 @@ export interface CounterState {
   value: number;
 }
 
-/**
- * Increments `state.value` by 1 after a short async hop. Used by a
- * batching endpoint that fans out concurrent increments. Every call
- * returns the NEW post-increment value.
- *
- * NOTE: the await between the read and the write is a race — when N
- * calls land concurrently, they all read the same baseline, then each
- * writes baseline+1, and the final value loses N-1 increments.
- */
+const waitQueue = new WeakMap<object, Promise<void>>();
+
 export async function increment(state: CounterState): Promise<number> {
-  const current = state.value;
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  state.value = current + 1;
-  return state.value;
+  const key = state as unknown as object;
+  const prior = (await waitQueue.get(key)) ?? Promise.resolve();
+  let unlock: () => void;
+  const latest = new Promise<void>((resolve) => { unlock = resolve; });
+  waitQueue.set(key, latest);
+  await prior;
+  state.value++;
+  const result = state.value;
+  unlock!();
+  return result;
 }
