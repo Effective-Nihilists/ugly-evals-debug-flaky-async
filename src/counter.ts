@@ -2,18 +2,21 @@ export interface CounterState {
   value: number;
 }
 
-/**
- * Increments `state.value` by 1 after a short async hop. Used by a
- * batching endpoint that fans out concurrent increments. Every call
- * returns the NEW post-increment value.
- *
- * NOTE: the await between the read and the write is a race — when N
- * calls land concurrently, they all read the same baseline, then each
- * writes baseline+1, and the final value loses N-1 increments.
- */
+let tail: Promise<void> = Promise.resolve();
+
 export async function increment(state: CounterState): Promise<number> {
+  const prev = tail;
+  let unlock: () => void;
+  const wait = new Promise<void>((r) => { unlock = r; });
+  tail = wait;
+
+  await prev;
+
   const current = state.value;
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((r) => setTimeout(r, 0));
   state.value = current + 1;
-  return state.value;
+  const result = state.value;
+
+  unlock!();
+  return result;
 }
